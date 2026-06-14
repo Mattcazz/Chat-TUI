@@ -4,22 +4,27 @@ import "testing"
 
 func TestSanitizeFileName(t *testing.T) {
 	tests := []struct {
-		name string
-		in   string
-		want string
+		input string
+		want  string
 	}{
-		{name: "normal", in: "hello.txt", want: "hello.txt"},
-		{name: "path traversal", in: "../../etc/passwd", want: "passwd"},
-		{name: "invalid chars", in: "my file@name!.txt", want: "my_file_name_.txt"},
-		{name: "trim spaces and dots", in: "  .hidden.  ", want: "hidden"},
-		{name: "empty", in: "", want: "file"},
+		{"normal.txt", "normal.txt"},
+		{"../../etc/passwd", "passwd"},
+		{" file with spaces ", "file_with_spaces"},
+		{"file*name?bad", "file_name_bad"},
+		{"<script>alert(1)</script>", "script_"},
+		{"", "file"},
+		{".", "file"},
+		{"...", "file"},
+		{"valid-file_2.0.txt", "valid-file_2.0.txt"},
+		{"/", "file"},
+		{"   ", "file"},
 	}
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got := SanitizeFileName(tc.in)
-			if got != tc.want {
-				t.Fatalf("got %q, want %q", got, tc.want)
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			got := SanitizeFileName(tt.input)
+			if got != tt.want {
+				t.Errorf("SanitizeFileName(%q) = %q, want %q", tt.input, got, tt.want)
 			}
 		})
 	}
@@ -27,22 +32,25 @@ func TestSanitizeFileName(t *testing.T) {
 
 func TestGetFileExtension(t *testing.T) {
 	tests := []struct {
-		name string
-		in   string
-		want string
+		input string
+		want  string
 	}{
-		{name: "lower ext", in: "a.txt", want: ".txt"},
-		{name: "upper ext normalized", in: "a.PDF", want: ".pdf"},
-		{name: "no ext", in: "README", want: ""},
-		{name: "invalid chars removed", in: "a.t!@#xt", want: ".txt"},
-		{name: "truncate length", in: "a.abcdefghijklmnop", want: ".abcdefghij"},
+		{"file.txt", ".txt"},
+		{"archive.tar.gz", ".gz"},
+		{"noextension", ""},
+		{".gitignore", ".gitignore"},
+		{"file.TXT", ".txt"},
+		{"file.t!xt", ".txt"},
+		{"file.12345678901234567890", ".1234567890"},
+		{"../../test.jpg", ".jpg"},
+		{"", ""},
 	}
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got := GetFileExtension(tc.in)
-			if got != tc.want {
-				t.Fatalf("got %q, want %q", got, tc.want)
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			got := GetFileExtension(tt.input)
+			if got != tt.want {
+				t.Errorf("GetFileExtension(%q) = %q, want %q", tt.input, got, tt.want)
 			}
 		})
 	}

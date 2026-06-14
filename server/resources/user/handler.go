@@ -98,7 +98,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		log.Println("Challenge generated successfully")
 		resp := pkg.ChallengeResponse{Nonce: nonce}
 
-		utils.WriteJSON(w, http.StatusAccepted, resp)
+		utils.WriteJSON(w, http.StatusOK, resp)
 		return
 	}
 

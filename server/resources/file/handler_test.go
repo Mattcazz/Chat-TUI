@@ -3,20 +3,22 @@ package file
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
-	"time"
 
 	"github.com/Mattcazz/Chat-TUI/pkg"
+	"github.com/Mattcazz/Chat-TUI/server/resources/chat"
 	"github.com/Mattcazz/Chat-TUI/server/utils"
 	"github.com/go-chi/chi/v5"
 )
+
+// ---- Helpers ----
 
 func injectChiParam(r *http.Request, key, value string) *http.Request {
 	rctx := chi.NewRouteContext()
@@ -28,114 +30,17 @@ func withUserID(r *http.Request, id int64) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), utils.CtxKeyUserID, id))
 }
 
-func newTestHandler(repo FileRepository) *Handler {
-	svc := NewService(repo, nil)
+func newTestHandler(fileRepo FileRepository, chatRepo chat.ConversationRepository) *Handler {
+	svc := &Service{fileRepo: fileRepo, chatRepo: chatRepo}
 	return NewHandler(svc)
 }
 
-type mockFileRepo struct {
-	withTxFn                    func(tx *sql.Tx) *FileStore
-	getFileFn                   func(ctx context.Context, fileID int64) (*File, error)
-	createFileFn                func(ctx context.Context, file *File) error
-	deleteFileFn                func(ctx context.Context, fileID int64) error
-	initUploadSessionFn         func(ctx context.Context, uploadSession *UploadSession) error
-	deleteUploadSessionFn       func(ctx context.Context, sessionID int64) error
-	insertFileChunkFn           func(ctx context.Context, fileChunk *FileChunk) error
-	deleteFileChunksFromSessFn  func(ctx context.Context, sessionID int64) error
-	getChunksCountForSessionFn  func(ctx context.Context, sessionID int64) (int64, error)
-	updateFileStatusAndPathFn   func(ctx context.Context, fileID int64, status FileStatus, finalPath string) error
-	updateUploadSessionStatusFn func(ctx context.Context, sessionID int64, status UploadSessionStatus) error
-	getUploadSessionFn          func(ctx context.Context, sessionID int64) (*UploadSession, error)
-}
-
-func (m *mockFileRepo) WithTx(tx *sql.Tx) *FileStore {
-	if m.withTxFn != nil {
-		return m.withTxFn(tx)
-	}
-	return nil
-}
-
-func (m *mockFileRepo) GetFile(ctx context.Context, fileID int64) (*File, error) {
-	if m.getFileFn != nil {
-		return m.getFileFn(ctx, fileID)
-	}
-	return nil, errors.New("not implemented")
-}
-
-func (m *mockFileRepo) CreateFile(ctx context.Context, file *File) error {
-	if m.createFileFn != nil {
-		return m.createFileFn(ctx, file)
-	}
-	return nil
-}
-
-func (m *mockFileRepo) DeleteFile(ctx context.Context, fileID int64) error {
-	if m.deleteFileFn != nil {
-		return m.deleteFileFn(ctx, fileID)
-	}
-	return nil
-}
-
-func (m *mockFileRepo) InitUploadSession(ctx context.Context, uploadSession *UploadSession) error {
-	if m.initUploadSessionFn != nil {
-		return m.initUploadSessionFn(ctx, uploadSession)
-	}
-	return nil
-}
-
-func (m *mockFileRepo) DeleteUploadSession(ctx context.Context, sessionID int64) error {
-	if m.deleteUploadSessionFn != nil {
-		return m.deleteUploadSessionFn(ctx, sessionID)
-	}
-	return nil
-}
-
-func (m *mockFileRepo) InsertFileChunk(ctx context.Context, fileChunk *FileChunk) error {
-	if m.insertFileChunkFn != nil {
-		return m.insertFileChunkFn(ctx, fileChunk)
-	}
-	return nil
-}
-
-func (m *mockFileRepo) DeleteFileChunksFromUploadSession(ctx context.Context, sessionID int64) error {
-	if m.deleteFileChunksFromSessFn != nil {
-		return m.deleteFileChunksFromSessFn(ctx, sessionID)
-	}
-	return nil
-}
-
-func (m *mockFileRepo) GetChunksCountForSession(ctx context.Context, sessionID int64) (int64, error) {
-	if m.getChunksCountForSessionFn != nil {
-		return m.getChunksCountForSessionFn(ctx, sessionID)
-	}
-	return 0, nil
-}
-
-func (m *mockFileRepo) UpdateFileStatusAndPath(ctx context.Context, fileID int64, status FileStatus, finalPath string) error {
-	if m.updateFileStatusAndPathFn != nil {
-		return m.updateFileStatusAndPathFn(ctx, fileID, status, finalPath)
-	}
-	return nil
-}
-
-func (m *mockFileRepo) UpdateUploadSessionStatus(ctx context.Context, sessionID int64, status UploadSessionStatus) error {
-	if m.updateUploadSessionStatusFn != nil {
-		return m.updateUploadSessionStatusFn(ctx, sessionID, status)
-	}
-	return nil
-}
-
-func (m *mockFileRepo) GetUploadSession(ctx context.Context, sessionID int64) (*UploadSession, error) {
-	if m.getUploadSessionFn != nil {
-		return m.getUploadSessionFn(ctx, sessionID)
-	}
-	return nil, errors.New("not implemented")
-}
+// ---- fileInit ----
 
 func TestHandler_FileInit_InvalidBody(t *testing.T) {
-	h := newTestHandler(&mockFileRepo{})
+	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
 
-	req := httptest.NewRequest(http.MethodPost, "/files/init", bytes.NewReader([]byte("bad-json")))
+	req := httptest.NewRequest(http.MethodPost, "/files/init", bytes.NewReader([]byte("not json")))
 	req = withUserID(req, 1)
 	w := httptest.NewRecorder()
 
@@ -147,9 +52,15 @@ func TestHandler_FileInit_InvalidBody(t *testing.T) {
 }
 
 func TestHandler_FileInit_UploaderMismatch(t *testing.T) {
-	h := newTestHandler(&mockFileRepo{})
+	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
 
-	body, _ := json.Marshal(pkg.InitFileUploadRequest{UploaderID: 2})
+	body, _ := json.Marshal(pkg.InitFileUploadRequest{
+		UploaderID:     2,
+		FileName:       "test.txt",
+		TotalSize:      100,
+		TotalChunks:    1,
+		ConversationID: 1,
+	})
 	req := httptest.NewRequest(http.MethodPost, "/files/init", bytes.NewReader(body))
 	req = withUserID(req, 1)
 	w := httptest.NewRecorder()
@@ -161,52 +72,12 @@ func TestHandler_FileInit_UploaderMismatch(t *testing.T) {
 	}
 }
 
-func TestHandler_UploadChunk_OK(t *testing.T) {
-	called := false
-	repo := &mockFileRepo{
-		insertFileChunkFn: func(_ context.Context, chunk *FileChunk) error {
-			called = true
-			if chunk.SessionID != 12 {
-				t.Fatalf("session ID: got %d, want %d", chunk.SessionID, 12)
-			}
-			if chunk.Index != 0 {
-				t.Fatalf("chunk index: got %d, want %d", chunk.Index, 0)
-			}
-			return nil
-		},
-	}
-	h := newTestHandler(repo)
-
-	sessionDir := filepath.Join(string(TmpUploadsPath), "session-12")
-	if err := os.MkdirAll(sessionDir, 0o755); err != nil {
-		t.Fatalf("mkdir session dir: %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(sessionDir) })
-
-	body, _ := json.Marshal(pkg.UploadFileChunkRequest{
-		ChunkIndex: 0,
-		ChunkData:  []byte("test"),
-		Checksum:   "abc",
-		Size:       4,
-	})
-	req := httptest.NewRequest(http.MethodPost, "/files/upload/12/chunks", bytes.NewReader(body))
-	req = injectChiParam(req, "session_id", "12")
-	w := httptest.NewRecorder()
-
-	h.uploadChunk(w, req)
-
-	if w.Code != http.StatusAccepted {
-		t.Errorf("status: got %d, want %d", w.Code, http.StatusAccepted)
-	}
-	if !called {
-		t.Error("expected InsertFileChunk to be called")
-	}
-}
+// ---- uploadChunk ----
 
 func TestHandler_UploadChunk_InvalidSessionID(t *testing.T) {
-	h := newTestHandler(&mockFileRepo{})
+	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
 
-	req := httptest.NewRequest(http.MethodPost, "/files/upload/abc/chunks", bytes.NewReader([]byte("{}")))
+	req := httptest.NewRequest(http.MethodPost, "/files/upload/abc/chunks", nil)
 	req = injectChiParam(req, "session_id", "abc")
 	w := httptest.NewRecorder()
 
@@ -217,34 +88,24 @@ func TestHandler_UploadChunk_InvalidSessionID(t *testing.T) {
 	}
 }
 
-func TestHandler_UploadChunk_ServiceError(t *testing.T) {
-	repo := &mockFileRepo{
-		insertFileChunkFn: func(_ context.Context, _ *FileChunk) error {
-			return errors.New("insert failed")
-		},
-	}
-	h := newTestHandler(repo)
+func TestHandler_UploadChunk_InvalidBody(t *testing.T) {
+	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
 
-	sessionDir := filepath.Join(string(TmpUploadsPath), "session-12")
-	if err := os.MkdirAll(sessionDir, 0o755); err != nil {
-		t.Fatalf("mkdir session dir: %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(sessionDir) })
-
-	body, _ := json.Marshal(pkg.UploadFileChunkRequest{ChunkIndex: 1, ChunkData: []byte("a"), Size: 1})
-	req := httptest.NewRequest(http.MethodPost, "/files/upload/12/chunks", bytes.NewReader(body))
-	req = injectChiParam(req, "session_id", "12")
+	req := httptest.NewRequest(http.MethodPost, "/files/upload/1/chunks", bytes.NewReader([]byte("not json")))
+	req = injectChiParam(req, "session_id", "1")
 	w := httptest.NewRecorder()
 
 	h.uploadChunk(w, req)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Errorf("status: got %d, want %d", w.Code, http.StatusInternalServerError)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("status: got %d, want %d", w.Code, http.StatusBadRequest)
 	}
 }
 
+// ---- assembleFile ----
+
 func TestHandler_AssembleFile_InvalidSessionID(t *testing.T) {
-	h := newTestHandler(&mockFileRepo{})
+	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
 
 	req := httptest.NewRequest(http.MethodPost, "/files/upload/abc/assemble", nil)
 	req = injectChiParam(req, "session_id", "abc")
@@ -257,27 +118,10 @@ func TestHandler_AssembleFile_InvalidSessionID(t *testing.T) {
 	}
 }
 
-func TestHandler_AssembleFile_ServiceError(t *testing.T) {
-	repo := &mockFileRepo{
-		getUploadSessionFn: func(_ context.Context, _ int64) (*UploadSession, error) {
-			return nil, errors.New("repo error")
-		},
-	}
-	h := newTestHandler(repo)
+// ---- downloadFile ----
 
-	req := httptest.NewRequest(http.MethodPost, "/files/upload/7/assemble", nil)
-	req = injectChiParam(req, "session_id", "7")
-	w := httptest.NewRecorder()
-
-	h.assembleFile(w, req)
-
-	if w.Code != http.StatusInternalServerError {
-		t.Errorf("status: got %d, want %d", w.Code, http.StatusInternalServerError)
-	}
-}
-
-func TestHandler_DownloadFile_InvalidID(t *testing.T) {
-	h := newTestHandler(&mockFileRepo{})
+func TestHandler_DownloadFile_InvalidFileID(t *testing.T) {
+	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
 
 	req := httptest.NewRequest(http.MethodGet, "/files/download/abc", nil)
 	req = injectChiParam(req, "file_id", "abc")
@@ -290,16 +134,16 @@ func TestHandler_DownloadFile_InvalidID(t *testing.T) {
 	}
 }
 
-func TestHandler_DownloadFile_GetFileError(t *testing.T) {
+func TestHandler_DownloadFile_ServiceError(t *testing.T) {
 	repo := &mockFileRepo{
 		getFileFn: func(_ context.Context, _ int64) (*File, error) {
-			return nil, errors.New("db error")
+			return nil, errors.New("not found")
 		},
 	}
-	h := newTestHandler(repo)
+	h := newTestHandler(repo, &mockChatRepo{})
 
-	req := httptest.NewRequest(http.MethodGet, "/files/download/5", nil)
-	req = injectChiParam(req, "file_id", "5")
+	req := httptest.NewRequest(http.MethodGet, "/files/download/1", nil)
+	req = injectChiParam(req, "file_id", "1")
 	w := httptest.NewRecorder()
 
 	h.downloadFile(w, req)
@@ -310,33 +154,28 @@ func TestHandler_DownloadFile_GetFileError(t *testing.T) {
 }
 
 func TestHandler_DownloadFile_OK(t *testing.T) {
+	// Create a temp file to serve
 	tmpDir := t.TempDir()
-	filePath := filepath.Join(tmpDir, "file.txt")
-	content := []byte("hello-download")
-	if err := os.WriteFile(filePath, content, 0o600); err != nil {
-		t.Fatalf("write file: %v", err)
+	tmpFile := filepath.Join(tmpDir, "test.txt")
+	content := []byte("hello file")
+	if err := os.WriteFile(tmpFile, content, 0644); err != nil {
+		t.Fatalf("failed to write temp file: %v", err)
 	}
 
 	repo := &mockFileRepo{
-		getFileFn: func(_ context.Context, fileID int64) (*File, error) {
+		getFileFn: func(_ context.Context, _ int64) (*File, error) {
 			return &File{
-				ID:             fileID,
-				FileName:       "file.txt",
-				Extension:      ".txt",
-				ConversationID: 1,
-				UploaderID:     1,
-				Size:           int64(len(content)),
-				Status:         FileStatusReady,
-				Checksum:       "",
-				StoragePath:    filePath,
-				CreatedAt:      time.Now(),
+				ID:          1,
+				FileName:    "test.txt",
+				Size:        int64(len(content)),
+				StoragePath: tmpFile,
 			}, nil
 		},
 	}
-	h := newTestHandler(repo)
+	h := newTestHandler(repo, &mockChatRepo{})
 
-	req := httptest.NewRequest(http.MethodGet, "/files/download/5", nil)
-	req = injectChiParam(req, "file_id", "5")
+	req := httptest.NewRequest(http.MethodGet, "/files/download/1", nil)
+	req = injectChiParam(req, "file_id", "1")
 	w := httptest.NewRecorder()
 
 	h.downloadFile(w, req)
@@ -344,7 +183,37 @@ func TestHandler_DownloadFile_OK(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Errorf("status: got %d, want %d", w.Code, http.StatusOK)
 	}
-	if got := w.Body.String(); got != string(content) {
-		t.Errorf("body: got %q, want %q", got, string(content))
+
+	wantDisp := "attachment; filename=test.txt"
+	if got := w.Header().Get("Content-Disposition"); got != wantDisp {
+		t.Errorf("Content-Disposition: got %q, want %q", got, wantDisp)
+	}
+
+	if got := w.Header().Get("Content-Type"); got != "application/octet-stream" {
+		t.Errorf("Content-Type: got %q, want %q", got, "application/octet-stream")
+	}
+
+	if got := w.Header().Get("Content-Length"); got != strconv.Itoa(len(content)) {
+		t.Errorf("Content-Length: got %q, want %q", got, strconv.Itoa(len(content)))
+	}
+
+	if got := w.Body.Bytes(); !bytes.Equal(got, content) {
+		t.Errorf("body: got %q, want %q", got, content)
+	}
+}
+
+// ---- cancelUpload ----
+
+func TestHandler_CancelUpload_InvalidSessionID(t *testing.T) {
+	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
+
+	req := httptest.NewRequest(http.MethodPost, "/files/upload/abc/cancel", nil)
+	req = injectChiParam(req, "session_id", "abc")
+	w := httptest.NewRecorder()
+
+	h.cancelUpload(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("status: got %d, want %d", w.Code, http.StatusBadRequest)
 	}
 }

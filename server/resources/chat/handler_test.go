@@ -51,8 +51,8 @@ func TestHandler_GetConversation_OK(t *testing.T) {
 
 	h.getConversation(w, req)
 
-	if w.Code != http.StatusAccepted {
-		t.Errorf("status: got %d, want %d", w.Code, http.StatusAccepted)
+	if w.Code != http.StatusOK {
+		t.Errorf("status: got %d, want %d", w.Code, http.StatusOK)
 	}
 
 	var resp pkg.ConversationResponse

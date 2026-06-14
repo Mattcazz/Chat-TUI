@@ -50,16 +50,16 @@ func (a *APIServer) Run() error {
 	userHandler := user.NewHandler(userService)
 	userHandler.RegisterRoutes(r)
 
-	fileStore := file.NewFileStore(a.db)
-	fileService := file.NewService(fileStore, txManager)
-	fileHandler := file.NewHandler(fileService)
-	fileHandler.RegisterRoutes(r)
-
 	broker := chat.NewBroker() // for SSE implementation
 	conversationStore := chat.NewConversationStore(a.db)
 	conversationService := chat.NewService(conversationStore, txManager, broker)
 	conversationHandler := chat.NewHandler(conversationService, broker)
 	conversationHandler.RegisterRoutes(r)
+
+	fileStore := file.NewFileStore(a.db)
+	fileService := file.NewService(fileStore, conversationStore, txManager)
+	fileHandler := file.NewHandler(fileService)
+	fileHandler.RegisterRoutes(r)
 
 	log.Println("Listening on address ", a.addr)
 
