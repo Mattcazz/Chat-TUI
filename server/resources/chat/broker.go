@@ -32,10 +32,23 @@ func (b *Broker) Subscribe(convID int64) chan pkg.MsgResponse {
 func (b *Broker) Unsubscribe(convID int64, ch chan pkg.MsgResponse) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	subs := b.subscribers[convID]
+	subs, ok := b.subscribers[convID]
+	if !ok {
+		log.Printf("Could not remove subscriber from conversation %d\n", convID)
+		return
+	}
+
 	for i, sub := range subs {
 		if sub == ch {
-			b.subscribers[convID] = append(subs[:i], subs[i+1:]...) // remove the subscriber at index i
+			subs[i] = nil
+			subs = append(subs[:i], subs[i+1:]...) // remove the subscriber at index i
+
+			if len(b.subscribers[convID]) == 0 {
+				delete(b.subscribers, convID)
+			} else {
+				b.subscribers[convID] = subs
+			}
+
 			log.Printf("Subscriber removed from conversation %d\n", convID)
 			break
 		}
