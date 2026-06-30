@@ -5,7 +5,6 @@ import (
 	"database/sql"
 
 	"github.com/Mattcazz/Chat-TUI/pkg"
-	"github.com/Mattcazz/Chat-TUI/server/resources/chat"
 )
 
 // ---- Mock FileRepository ----
@@ -106,53 +105,23 @@ func (m *mockFileRepo) UpdateUploadSessionStatus(ctx context.Context, sessionID 
 	return nil
 }
 
-// ---- Mock Chat Repository ----
+// ---- Mock Message Publisher ----
 
-type mockChatRepo struct {
-	getConversationFn func(ctx context.Context, id, limit int64) (*pkg.ConversationResponse, error)
-	createMessageFn   func(ctx context.Context, msg *chat.Message) (*pkg.MsgResponse, error)
+type mockMessagePublisher struct {
+	checkConversationFn         func(ctx context.Context, convID int64) error
+	createAndPublishMessageTxFn func(ctx context.Context, tx *sql.Tx, senderID, convID int64, content string, msgType pkg.MsgType) error
 }
 
-func (m *mockChatRepo) WithTx(_ *sql.Tx) *chat.ConversationStore { return nil }
-
-func (m *mockChatRepo) GetConversation(ctx context.Context, id, limit int64) (*pkg.ConversationResponse, error) {
-	if m.getConversationFn != nil {
-		return m.getConversationFn(ctx, id, limit)
+func (m *mockMessagePublisher) CheckConversation(ctx context.Context, convID int64) error {
+	if m.checkConversationFn != nil {
+		return m.checkConversationFn(ctx, convID)
 	}
-	return &pkg.ConversationResponse{ID: id}, nil
+	return nil
 }
 
-func (m *mockChatRepo) CreateMessage(ctx context.Context, msg *chat.Message) (*pkg.MsgResponse, error) {
-	if m.createMessageFn != nil {
-		return m.createMessageFn(ctx, msg)
+func (m *mockMessagePublisher) CreateAndPublishMessageTx(ctx context.Context, tx *sql.Tx, senderID, convID int64, content string, msgType pkg.MsgType) error {
+	if m.createAndPublishMessageTxFn != nil {
+		return m.createAndPublishMessageTxFn(ctx, tx, senderID, convID, content, msgType)
 	}
-	return &pkg.MsgResponse{}, nil
-}
-
-func (m *mockChatRepo) AddParticipantToConversation(ctx context.Context, conversationID, participantID int64, role chat.ParticipantRole) error {
 	return nil
-}
-
-func (m *mockChatRepo) CreateConversation(ctx context.Context, c *chat.Conversation) error {
-	return nil
-}
-
-func (m *mockChatRepo) DeleteConversation(ctx context.Context, id int64) error {
-	return nil
-}
-
-func (m *mockChatRepo) EditConversation(ctx context.Context, c *chat.Conversation) error {
-	return nil
-}
-
-func (m *mockChatRepo) DeleteMessage(ctx context.Context, id int64) error {
-	return nil
-}
-
-func (m *mockChatRepo) GetMessage(ctx context.Context, id int64) (*chat.Message, error) {
-	return nil, nil
-}
-
-func (m *mockChatRepo) GetConversationDM(ctx context.Context, firstID, secondID, limit int64) (*pkg.ConversationResponse, error) {
-	return &pkg.ConversationResponse{}, nil
 }

@@ -14,8 +14,8 @@ import (
 // newTestService builds a Service with no TxManager.
 // Tests that require transactions (InitFileUpload, FinalizeFileUpload, CancelUploadSession)
 // are left for integration tests.
-func newTestService(fileRepo FileRepository, chatRepo chat.ConversationRepository) *Service {
-	return &Service{fileRepo: fileRepo, chatRepo: chatRepo}
+func newTestService(fileRepo FileRepository, msgPub chat.MessagePublisher) *Service {
+	return &Service{fileRepo: fileRepo, msgPublisher: msgPub}
 }
 
 // ---- GetFile ----
@@ -26,7 +26,7 @@ func TestService_GetFile_OK(t *testing.T) {
 			return &File{ID: id, FileName: "test.txt"}, nil
 		},
 	}
-	svc := newTestService(repo, &mockChatRepo{})
+	svc := newTestService(repo, &mockMessagePublisher{})
 
 	file, err := svc.GetFile(context.Background(), 1)
 	if err != nil {
@@ -46,7 +46,7 @@ func TestService_GetFile_Error(t *testing.T) {
 			return nil, errors.New("db error")
 		},
 	}
-	svc := newTestService(repo, &mockChatRepo{})
+	svc := newTestService(repo, &mockMessagePublisher{})
 
 	_, err := svc.GetFile(context.Background(), 1)
 	if err == nil {
@@ -65,7 +65,7 @@ func TestService_UploadFileChunk_OK(t *testing.T) {
 	t.Cleanup(func() { os.RemoveAll(string(TmpUploadsPath)) })
 
 	repo := &mockFileRepo{}
-	svc := newTestService(repo, &mockChatRepo{})
+	svc := newTestService(repo, &mockMessagePublisher{})
 
 	req := &pkg.UploadFileChunkRequest{
 		ChunkIndex: 0,
@@ -94,7 +94,7 @@ func TestService_UploadFileChunk_WriteSizeMismatch(t *testing.T) {
 	t.Cleanup(func() { os.RemoveAll(string(TmpUploadsPath)) })
 
 	repo := &mockFileRepo{}
-	svc := newTestService(repo, &mockChatRepo{})
+	svc := newTestService(repo, &mockMessagePublisher{})
 
 	req := &pkg.UploadFileChunkRequest{
 		ChunkIndex: 0,
@@ -121,7 +121,7 @@ func TestService_UploadFileChunk_InsertChunkError(t *testing.T) {
 			return errors.New("insert failed")
 		},
 	}
-	svc := newTestService(repo, &mockChatRepo{})
+	svc := newTestService(repo, &mockMessagePublisher{})
 
 	req := &pkg.UploadFileChunkRequest{
 		ChunkIndex: 0,

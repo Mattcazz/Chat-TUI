@@ -30,15 +30,15 @@ func withUserID(r *http.Request, id int64) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), utils.CtxKeyUserID, id))
 }
 
-func newTestHandler(fileRepo FileRepository, chatRepo chat.ConversationRepository) *Handler {
-	svc := &Service{fileRepo: fileRepo, chatRepo: chatRepo}
+func newTestHandler(fileRepo FileRepository, msgPub chat.MessagePublisher) *Handler {
+	svc := &Service{fileRepo: fileRepo, msgPublisher: msgPub}
 	return NewHandler(svc)
 }
 
 // ---- fileInit ----
 
 func TestHandler_FileInit_InvalidBody(t *testing.T) {
-	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
+	h := newTestHandler(&mockFileRepo{}, &mockMessagePublisher{})
 
 	req := httptest.NewRequest(http.MethodPost, "/files/init", bytes.NewReader([]byte("not json")))
 	req = withUserID(req, 1)
@@ -52,7 +52,7 @@ func TestHandler_FileInit_InvalidBody(t *testing.T) {
 }
 
 func TestHandler_FileInit_UploaderMismatch(t *testing.T) {
-	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
+	h := newTestHandler(&mockFileRepo{}, &mockMessagePublisher{})
 
 	body, _ := json.Marshal(pkg.InitFileUploadRequest{
 		UploaderID:     2,
@@ -75,7 +75,7 @@ func TestHandler_FileInit_UploaderMismatch(t *testing.T) {
 // ---- uploadChunk ----
 
 func TestHandler_UploadChunk_InvalidSessionID(t *testing.T) {
-	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
+	h := newTestHandler(&mockFileRepo{}, &mockMessagePublisher{})
 
 	req := httptest.NewRequest(http.MethodPost, "/files/upload/abc/chunks", nil)
 	req = injectChiParam(req, "session_id", "abc")
@@ -89,7 +89,7 @@ func TestHandler_UploadChunk_InvalidSessionID(t *testing.T) {
 }
 
 func TestHandler_UploadChunk_InvalidBody(t *testing.T) {
-	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
+	h := newTestHandler(&mockFileRepo{}, &mockMessagePublisher{})
 
 	req := httptest.NewRequest(http.MethodPost, "/files/upload/1/chunks", bytes.NewReader([]byte("not json")))
 	req = injectChiParam(req, "session_id", "1")
@@ -105,7 +105,7 @@ func TestHandler_UploadChunk_InvalidBody(t *testing.T) {
 // ---- assembleFile ----
 
 func TestHandler_AssembleFile_InvalidSessionID(t *testing.T) {
-	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
+	h := newTestHandler(&mockFileRepo{}, &mockMessagePublisher{})
 
 	req := httptest.NewRequest(http.MethodPost, "/files/upload/abc/assemble", nil)
 	req = injectChiParam(req, "session_id", "abc")
@@ -121,7 +121,7 @@ func TestHandler_AssembleFile_InvalidSessionID(t *testing.T) {
 // ---- downloadFile ----
 
 func TestHandler_DownloadFile_InvalidFileID(t *testing.T) {
-	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
+	h := newTestHandler(&mockFileRepo{}, &mockMessagePublisher{})
 
 	req := httptest.NewRequest(http.MethodGet, "/files/download/abc", nil)
 	req = injectChiParam(req, "file_id", "abc")
@@ -140,7 +140,7 @@ func TestHandler_DownloadFile_ServiceError(t *testing.T) {
 			return nil, errors.New("not found")
 		},
 	}
-	h := newTestHandler(repo, &mockChatRepo{})
+	h := newTestHandler(repo, &mockMessagePublisher{})
 
 	req := httptest.NewRequest(http.MethodGet, "/files/download/1", nil)
 	req = injectChiParam(req, "file_id", "1")
@@ -172,7 +172,7 @@ func TestHandler_DownloadFile_OK(t *testing.T) {
 			}, nil
 		},
 	}
-	h := newTestHandler(repo, &mockChatRepo{})
+	h := newTestHandler(repo, &mockMessagePublisher{})
 
 	req := httptest.NewRequest(http.MethodGet, "/files/download/1", nil)
 	req = injectChiParam(req, "file_id", "1")
@@ -205,7 +205,7 @@ func TestHandler_DownloadFile_OK(t *testing.T) {
 // ---- cancelUpload ----
 
 func TestHandler_CancelUpload_InvalidSessionID(t *testing.T) {
-	h := newTestHandler(&mockFileRepo{}, &mockChatRepo{})
+	h := newTestHandler(&mockFileRepo{}, &mockMessagePublisher{})
 
 	req := httptest.NewRequest(http.MethodPost, "/files/upload/abc/cancel", nil)
 	req = injectChiParam(req, "session_id", "abc")
