@@ -57,7 +57,8 @@ func (a *APIServer) Run() error {
 	conversationHandler.RegisterRoutes(r)
 
 	fileStore := file.NewFileStore(a.db)
-	fileService := file.NewService(fileStore, conversationStore, txManager)
+	// We pass conversationService as a MessagePublisher interface implementation
+	fileService := file.NewService(fileStore, conversationService, txManager)
 	fileHandler := file.NewHandler(fileService)
 	fileHandler.RegisterRoutes(r)
 
