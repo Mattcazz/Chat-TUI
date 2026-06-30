@@ -25,7 +25,7 @@ type ConversationRepository interface {
 // It is going to be implmented by chat.Service and use by file.Service
 // This way we can publish the files that were sent to a conversation without having to pass the broker to the file.Service
 // And only having it in the chat.Sercice as it should
-
+// TODO: is it better here or in the file folder????
 type MessagePublisher interface {
 	CreateAndPublishMessageTx(ctx context.Context, tx *sql.Tx, senderID, convID int64, content string, msgType pkg.MsgType) error
 	CheckConversation(ctx context.Context, convID int64) error

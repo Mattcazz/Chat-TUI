@@ -25,6 +25,7 @@ func NewService(conversationRepo ConversationRepository, tx *db.TxManager, broke
 }
 
 // Exposing a message creation and publish in the stream for file.Service to use
+// TODO: can we use DRY and merge this and PostConversationMsg
 func (s *Service) CreateAndPublishMessageTx(ctx context.Context, tx *sql.Tx, senderID, convID int64, content string, msgType pkg.MsgType) error {
 	log.Printf("Service.PostConversationMsg: Posting message to conversation ID %d from user ID %d", convID, senderID)
 	msg := &Message{
