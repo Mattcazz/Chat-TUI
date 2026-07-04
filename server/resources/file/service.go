@@ -15,16 +15,16 @@ import (
 )
 
 type Service struct {
-	fileRepo FileRepository
-	chatRepo chat.ConversationRepository
-	tx       *db.TxManager
+	fileRepo     FileRepository
+	msgPublisher chat.MessagePublisher
+	tx           *db.TxManager
 }
 
-func NewService(fr FileRepository, cr chat.ConversationRepository, tx *db.TxManager) *Service {
+func NewService(fr FileRepository, mp chat.MessagePublisher, tx *db.TxManager) *Service {
 	return &Service{
-		fileRepo: fr,
-		chatRepo: cr,
-		tx:       tx,
+		fileRepo:     fr,
+		msgPublisher: mp,
+		tx:           tx,
 	}
 }
 
@@ -32,8 +32,7 @@ func (s *Service) InitFileUpload(ctx context.Context, initFileReq *pkg.InitFileU
 	log.Printf("Service.InitFileUpload: Initiating file upload - filename: %s, size: %d bytes, chunks: %d, conversation ID: %d",
 		initFileReq.FileName, initFileReq.TotalSize, initFileReq.TotalChunks, initFileReq.ConversationID)
 
-	// TODO: we pass 0 because we don't load the messages for the conversation but maybe this is weird.
-	if _, err := s.chatRepo.GetConversation(ctx, initFileReq.ConversationID, 0); err != nil {
+	if err := s.msgPublisher.CheckConversation(ctx, initFileReq.ConversationID); err != nil {
 		log.Printf("Service.InitFileUpload: Conversation ID %d not found: %v", initFileReq.ConversationID, err)
 		return nil, fmt.Errorf("conversation with id %d not found: %w", initFileReq.ConversationID, err)
 	}
@@ -308,16 +307,15 @@ func (s *Service) finalizeFileUploadOnDB(ctx context.Context, session *UploadSes
 		return err
 	}
 
-	msg := &chat.Message{
-		SenderID:       file.UploaderID,
-		ConversationID: file.ConversationID,
-		Content:        fmt.Sprintf("File uploaded: %s", file.FileName), // TODO: decide what needs to be in file msg content
-		Type:           pkg.MsgTypeFile,
-		CreatedAt:      time.Now(),
-	}
-
 	log.Printf("Service.finalizeFileUploadOnDB: Inserting file message into conversation ID %d", file.ConversationID)
-	if _, err := s.chatRepo.WithTx(tx).CreateMessage(ctx, msg); err != nil {
+	err = s.msgPublisher.CreateAndPublishMessageTx(ctx,
+		tx,
+		file.UploaderID,
+		file.ConversationID,
+		fmt.Sprintf("File uploaded: %s", file.FileName),
+		pkg.MsgTypeFile)
+	if err != nil {
+		log.Printf("Service.finalizeFileUploadOnDB failed to publish file into conversation ID %d", file.ConversationID)
 		return err
 	}
 

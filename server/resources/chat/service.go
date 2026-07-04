@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"database/sql"
 	"log"
 	"time"
 
@@ -21,6 +22,35 @@ func NewService(conversationRepo ConversationRepository, tx *db.TxManager, broke
 		tx:               tx,
 		broker:           broker,
 	}
+}
+
+// Exposing a message creation and publish in the stream for file.Service to use
+func (s *Service) CreateAndPublishMessageTx(ctx context.Context, tx *sql.Tx, senderID, convID int64, content string, msgType pkg.MsgType) error {
+	log.Printf("Service.PostConversationMsg: Posting message to conversation ID %d from user ID %d", convID, senderID)
+	msg := &Message{
+		SenderID:       senderID,
+		ConversationID: convID,
+		Content:        content,
+		Type:           msgType,
+		CreatedAt:      time.Now(),
+	}
+
+	msgResp, err := s.conversationRepo.WithTx(tx).CreateMessage(ctx, msg)
+	if err != nil {
+		log.Printf("Service.PostConversationMsg: Failed to create message in conversation ID %d: %v", convID, err)
+		return err
+	}
+
+	s.broker.Publish(convID, *msgResp)
+	log.Printf("Service.PostConversationMsg: Successfully published message to conversation ID %d", convID)
+
+	return nil
+}
+
+func (s *Service) CheckConversation(ctx context.Context, convID int64) error {
+	_, err := s.GetConversation(ctx, convID)
+
+	return err
 }
 
 func (s *Service) PostConversationMsg(ctx context.Context, senderID, convID int64, content string, msgType pkg.MsgType) error {
