@@ -3,32 +3,33 @@ package config
 import (
 	"encoding/json"
 	"errors"
-	"log"
 	"os"
 	"path/filepath"
 
 	"github.com/Mattcazz/Chat-TUI/client/internal/logger"
 )
 
-const jwtFile = "clit.jwt"
-const netFile = "network.conf"
-const styleConfigFile = "styles.conf"
+const (
+	jwtFile         = "clit.jwt"
+	netFile         = "network.conf"
+	styleConfigFile = "styles.conf"
+)
 
-type Colors struct{
+type Colors struct {
 	Username string `json:"username"`
-	Text string `json:"text"`
-	Border string `json:"border"`
+	Text     string `json:"text"`
+	Border   string `json:"border"`
 }
 
-type Network struct{
+type Network struct {
 	ServerHost string `json:"serverhost"`
 	ServerPort string `json:"serverport"`
 }
 
-type Config struct{
-	Jwt string
-	Network Network
-	Colors Colors
+type Config struct {
+	Jwt        string
+	Network    Network
+	Colors     Colors
 	SSHKeyName string `json:"ssh_key_name"`
 }
 

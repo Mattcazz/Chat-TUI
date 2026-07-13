@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/Mattcazz/Chat-TUI/client/internal/commands"
-	"github.com/Mattcazz/Chat-TUI/client/internal/logger"
 	"github.com/Mattcazz/Chat-TUI/client/internal/user"
 
 	"github.com/charmbracelet/bubbles/textinput"

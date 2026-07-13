@@ -3,7 +3,6 @@ package login
 import (
 	"crypto/x509"
 	"errors"
-	"log"
 
 	"github.com/Mattcazz/Chat-TUI/client/internal/commands"
 	"github.com/Mattcazz/Chat-TUI/client/internal/logger"
@@ -124,7 +123,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.nonce, err = m.client.RequestChallenge(m.pk)
 					if err != nil {
 						m.state = types.NeedsUsername // should never happen, since this should trip before ssh password
-						m.usernameInput.Reset() // maybe panic? maybe fatal?
+						m.usernameInput.Reset()       // maybe panic? maybe fatal?
 						logger.Log.Panicf("Error while requesting challenge: %s", err.Error())
 					}
 				}
