@@ -17,7 +17,7 @@ func (c *ChatClient) GetChat(conversationId int64) (pkg.ConversationResponse, er
 	logger.Log.Printf("[ChatClient] Getting inbox")
 
 	var conversationResponse pkg.ConversationResponse
-	requestPath := fmt.Sprintf("conversation/%d", conversationId)
+	requestPath := fmt.Sprintf("conversations/%d", conversationId)
 	resp, err := c.Client.doRequest("GET", requestPath, nil, &conversationResponse)
 	if err != nil {
 		logger.Log.Panicf("Failed to get conversation: %s", err.Error())
@@ -29,14 +29,14 @@ func (c *ChatClient) GetChat(conversationId int64) (pkg.ConversationResponse, er
 	case http.StatusUnauthorized:
 		return pkg.ConversationResponse{}, errors.New("Unauthorized")
 	default:
-		return pkg.ConversationResponse{}, errors.New("Received an unsupported response status: " + resp.Status);
+		return pkg.ConversationResponse{}, errors.New("Received an unsupported response status: " + resp.Status)
 	}
 }
 
 func (c *ChatClient) SendMessage(conversationId int64, message string) error {
 	logger.Log.Printf("[ChatClient] Sending message '%s' to conversation with ID %d", message, conversationId)
 
-	requestPath := fmt.Sprintf("conversation/%d/message", conversationId)
+	requestPath := fmt.Sprintf("conversations/%d/message", conversationId)
 	body := map[string]any{
 		"content": message,
 	}

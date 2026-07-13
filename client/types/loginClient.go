@@ -56,8 +56,7 @@ func (c *LoginClient) RequestChallenge(pk []byte) ([]byte, error) {
 		PublicKey: string(pk),
 	}
 
-	logger.Log.Printf("Attempting to request a challenge with:")
-	logger.Log.Printf("\tPublic Key: %s", loginRequest.PublicKey)
+	logger.Log.Printf("Attempting to request a challenge with PK: %s", loginRequest.PublicKey)
 
 	var challengeResponse pkg.ChallengeResponse
 	resp, err := c.Client.doRequest("POST", "login", loginRequest, &challengeResponse)
@@ -66,7 +65,7 @@ func (c *LoginClient) RequestChallenge(pk []byte) ([]byte, error) {
 	}
 
 	switch resp.StatusCode {
-	case http.StatusAccepted:
+	case http.StatusOK:
 		// Nonce coming
 		logger.Log.Printf("Challenge nonce received: %s", challengeResponse.Nonce)
 
