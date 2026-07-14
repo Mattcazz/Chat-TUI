@@ -77,7 +77,7 @@ func (s *Service) GenerateChallenge(ctx context.Context, publicKey string) (stri
 	}
 
 	nonce := utils.RandomString(32)
-	expires_at := time.Now().Add(5 * time.Minute)
+	expires_at := time.Now().Add(10 * time.Second)
 
 	challenge := &Challenge{
 		UserID:    user.ID,
@@ -123,6 +123,12 @@ func (s *Service) VerifyAndLogin(ctx context.Context, publicKey, signature strin
 	log.Printf("VerifyAndLogin: Validating SSH signature for user ID %d", user.ID)
 	if err := middleware.IsValidSshSignature(publicKey, challenge.Nonce, signature); err != nil {
 		log.Printf("VerifyAndLogin: Invalid SSH signature for user ID %d: %v", user.ID, err)
+		return "", err
+	}
+
+	err = s.userRepo.UpdateUserLastSeen(ctx, user.ID, time.Now())
+	if err != nil {
+		log.Printf("VerifyAndLogin: Failed to update last seen for user ID %d: %v", user.ID, err)
 		return "", err
 	}
 

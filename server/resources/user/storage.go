@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"log"
+	"time"
 
 	"github.com/Mattcazz/Chat-TUI/pkg"
 	"github.com/Mattcazz/Chat-TUI/server/db"
@@ -129,6 +130,20 @@ func (s *UserStore) GetUserConversations(ctx context.Context, userID int64) ([]p
 		log.Printf("UserStore.GetUserConversations: conversation %d retrieved", conversation.ID)
 	}
 	return conversations, nil
+}
+
+func (s *UserStore) UpdateUserLastSeen(ctx context.Context, userID int64, lastSeen time.Time) error {
+	log.Printf("UserStore.UpdateUserLastSeen: Updating last seen for user ID %d", userID)
+	query := `UPDATE users SET last_seen = $1 WHERE id = $2`
+
+	_, err := s.db.ExecContext(ctx, query, lastSeen, userID)
+	if err != nil {
+		log.Printf("UserStore.UpdateUserLastSeen: Failed to update last seen for user ID %d: %v", userID, err)
+		return err
+	}
+
+	log.Printf("UserStore.UpdateUserLastSeen: Successfully updated last seen for user ID %d", userID)
+	return nil
 }
 
 func scanUser(row *sql.Row) (*User, error) {
@@ -319,7 +334,12 @@ func (s *ChallengeStore) WithTx(db *sql.Tx) *ChallengeStore {
 
 func (s *ChallengeStore) CreateChallenge(ctx context.Context, challenge *Challenge) error {
 	log.Printf("ChallengeStore.CreateChallenge: Creating challenge for user ID %d with nonce expiring at %v", challenge.UserID, challenge.ExpiresAt)
-	query := `INSERT INTO auth_challenges (user_id, nonce, expires_at) VALUES ($1, $2, $3)`
+	// Here we use an ON CONFLICT clause to handle the case where a challenge already exists for the user.
+	// If a challenge already exists, we update it with the new nonce and expiration time.
+	query := `INSERT INTO auth_challenges (user_id, nonce, expires_at)
+			VALUES ($1, $2, $3)
+			ON CONFLICT (user_id) DO UPDATE
+			SET nonce = EXCLUDED.nonce, expires_at = EXCLUDED.expires_at`
 
 	_, err := s.db.ExecContext(ctx, query, challenge.UserID, challenge.Nonce, challenge.ExpiresAt)
 	if err != nil {
