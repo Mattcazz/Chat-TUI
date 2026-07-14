@@ -20,7 +20,7 @@ services:
     command: make migrate-up
     depends_on:
       db:
-        condition: service_healthy 
+        condition: service_healthy
     environment:
       DB_HOST: db
       DB_PORT: 5432
@@ -28,13 +28,13 @@ services:
       PASSWORD: password
       DB_NAME: Clit
 
-  app: 
+  app:
     build:
       context: .
       dockerfile: server/Dockerfile
     depends_on:
       migrate:
-        condition: service_completed_successfully 
+        condition: service_completed_successfully
     environment:
       DB_HOST: db
       DB_PORT: 5432
@@ -42,5 +42,6 @@ services:
       PG_USER: postgres
       PASSWORD: password
       JWT_SECRET: ClitIsBetterThanChatTUI
-    ports: 
+    ports:
       - "8080:8080"
+
