@@ -33,6 +33,27 @@ func (c *ChatClient) GetChat(conversationId int64) (pkg.ConversationResponse, er
 	}
 }
 
+func (c *ChatClient) GetOrCreateDM(participantID int64) (pkg.ConversationResponse, error) {
+	logger.Log.Printf("[ChatClient] Getting or creating DM with participant ID %d", participantID)
+
+	var conversationResponse pkg.ConversationResponse
+	body := pkg.CreateConversationDmRequest{ParticipantID: participantID}
+	resp, err := c.Client.doRequest("POST", "conversations", body, &conversationResponse)
+	if err != nil {
+		logger.Log.Printf("[ChatClient] Failed to get or create DM: %s", err.Error())
+		return pkg.ConversationResponse{}, err
+	}
+
+	switch resp.StatusCode {
+	case http.StatusOK, http.StatusAccepted:
+		return conversationResponse, nil
+	case http.StatusUnauthorized:
+		return pkg.ConversationResponse{}, errors.New("Unauthorized")
+	default:
+		return pkg.ConversationResponse{}, errors.New("Received an unsupported response status: " + resp.Status)
+	}
+}
+
 func (c *ChatClient) SendMessage(conversationId int64, message string) error {
 	logger.Log.Printf("[ChatClient] Sending message '%s' to conversation with ID %d", message, conversationId)
 

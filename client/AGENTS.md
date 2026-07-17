@@ -76,7 +76,7 @@ client/
 - `login/doLogIn.go` hardcodes `"test_username"` after login.
 - `ChatClient.GetChat` / `InboxClient.GetInbox` panic on network error — replace with a
   user-facing error message before shipping any UX that hits them.
-- Contacts UI does not exist yet (server endpoints do).
+- Contacts UI exists with contacts list, friend requests, and add-friend modal.
 - `.env.example` in `client/` is vestigial; config is file-based. Do not reintroduce env loading.
 
 ## Keybindings (living list — update as you add)
@@ -87,5 +87,11 @@ client/
 | login  | (auto) | ssh-key challenge flow on launch |
 | inbox  | `Enter` | open selected conversation |
 | inbox  | `/`     | focus filter (bubbles/list built-in) |
+| inbox  | `c`     | open contacts screen |
+| contacts | `Tab` | toggle between contacts and friend requests |
+| contacts | `Enter` | start chat with contact / accept friend request |
+| contacts | `f`     | add friend (paste SSH public key) |
+| contacts | `n`     | start new chat with selected contact |
+| contacts | `Esc`   | back to inbox |
 | chat   | `Enter` | send message |
 | chat   | `Esc`   | blur input / back to inbox |

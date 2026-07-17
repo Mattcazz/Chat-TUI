@@ -42,7 +42,9 @@ type PatchContactRequest struct {
 
 type ContactDetails struct {
 	ID        int64     `json:"id"`
+	UserID    int64     `json:"user_id"`
 	Username  string    `json:"username"`
+	Nickname  string    `json:"nickname"`
 	PublicKey string    `json:"public_key"`
 	CreatedAt time.Time `json:"created_at"`
 }
