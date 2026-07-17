@@ -19,8 +19,8 @@ func (m Model) fetchConversationMessages(conversationId int64) ([]types.Message,
 	messages := make([]types.Message, 0)
 	for _, msg := range conversationResponse.Messages {
 		messages = append(messages, types.Message{
-			Author: msg.UserName,
-			Message: msg.Content,
+			Author:    msg.UserName,
+			Message:   msg.Content,
 			Timestamp: msg.CreatedAt,
 		})
 	}
@@ -41,11 +41,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.height = msg.Height
 
 		// Reduce size of border
-		msg.Width -= lipgloss.NormalBorder().GetLeftSize() * 2 // Extra spacing
-		msg.Width -= lipgloss.NormalBorder().GetRightSize() * 2 // Extra spacing
-		msg.Height -= lipgloss.NormalBorder().GetTopSize() * 2 // 2 boxes inside vertically stacked
+		msg.Width -= lipgloss.NormalBorder().GetLeftSize() * 2    // Extra spacing
+		msg.Width -= lipgloss.NormalBorder().GetRightSize() * 2   // Extra spacing
+		msg.Height -= lipgloss.NormalBorder().GetTopSize() * 2    // 2 boxes inside vertically stacked
 		msg.Height -= lipgloss.NormalBorder().GetBottomSize() * 2 // 2 boxes inside vertically stacked
-		
+
 		// Calculate size of each thing
 		// Input gets height of 1, for example
 		chatViewHeight := msg.Height - 1

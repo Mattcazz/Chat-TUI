@@ -94,6 +94,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.mode = ModeNormal
 				m.friendInput.Reset()
 				return m, nil
+			case tea.KeyRunes:
+				if msg.String() == "q" {
+					m.mode = ModeNormal
+					m.friendInput.Reset()
+					return m, nil
+				}
 			case tea.KeyEnter:
 				pk := m.friendInput.Value()
 				if pk == "" {
@@ -138,6 +144,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, textinput.Blink
 			case "n":
 				return m, m.startChat()
+			case "q":
+				return m, commands.NewChangeStateCmd(types.InboxView)
 			}
 		}
 	}
