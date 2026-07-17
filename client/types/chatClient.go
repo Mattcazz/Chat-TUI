@@ -57,6 +57,11 @@ func (c *ChatClient) GetOrCreateDM(participantID int64) (pkg.ConversationRespons
 func (c *ChatClient) SendMessage(conversationId int64, message string) error {
 	logger.Log.Printf("[ChatClient] Sending message '%s' to conversation with ID %d", message, conversationId)
 
+	if message == "" {
+		logger.Log.Printf("[ChatClient] Message is empty, not sending")
+		return nil
+	}
+
 	requestPath := fmt.Sprintf("conversations/%d/message", conversationId)
 	body := map[string]any{
 		"content": message,
