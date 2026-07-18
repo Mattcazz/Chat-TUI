@@ -32,8 +32,8 @@ func (s *Service) InitFileUpload(ctx context.Context, initFileReq *pkg.InitFileU
 	log.Printf("Service.InitFileUpload: Initiating file upload - filename: %s, size: %d bytes, chunks: %d, conversation ID: %d",
 		initFileReq.FileName, initFileReq.TotalSize, initFileReq.TotalChunks, initFileReq.ConversationID)
 
-	if err := s.msgPublisher.CheckConversation(ctx, initFileReq.ConversationID); err != nil {
-		log.Printf("Service.InitFileUpload: Conversation ID %d not found: %v", initFileReq.ConversationID, err)
+	if err := s.msgPublisher.CheckConversation(ctx, initFileReq.ConversationID, initFileReq.UploaderID); err != nil {
+		log.Printf("Service.InitFileUpload: Error while checking conversation ID %d: %v", initFileReq.ConversationID, err)
 		return nil, fmt.Errorf("conversation with id %d not found: %w", initFileReq.ConversationID, err)
 	}
 
@@ -330,10 +330,15 @@ func (s *Service) finalizeFileUploadOnDB(ctx context.Context, session *UploadSes
 	return nil
 }
 
-func (s *Service) GetFile(ctx context.Context, fileID int64) (*File, error) {
+func (s *Service) GetFile(ctx context.Context, fileID int64, userID int64) (*File, error) {
 	file, err := s.fileRepo.GetFile(ctx, fileID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to retrieve file with ID %d: %w", fileID, err)
+	}
+
+	if err := s.msgPublisher.CheckConversation(ctx, file.ConversationID, userID); err != nil {
+		log.Printf("Service.GetFile: User ID %d is not authorized to access file ID %d in conversation ID %d: %v", userID, fileID, file.ConversationID, err)
+		return nil, fmt.Errorf("user with id %d is not authorized to access file with id %d: %w", userID, fileID, err)
 	}
 
 	log.Printf("Service.GetFile: Retrieved file metadata - ID: %d, StoragePath: %s, extension: %s, size: %d bytes", file.ID, file.StoragePath, file.Extension, file.Size)

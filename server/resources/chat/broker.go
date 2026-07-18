@@ -19,7 +19,7 @@ func NewBroker() *Broker {
 	}
 }
 
-func (b *Broker) Subscribe(convID int64) chan pkg.MsgResponse {
+func (b *Broker) Subscribe(convID int64) <-chan pkg.MsgResponse {
 	ch := make(chan pkg.MsgResponse, 8) // this channel can hold up to 8 messages without blocking
 	b.mu.Lock()
 	b.subscribers[convID] = append(b.subscribers[convID], ch)
@@ -29,7 +29,7 @@ func (b *Broker) Subscribe(convID int64) chan pkg.MsgResponse {
 	return ch
 }
 
-func (b *Broker) Unsubscribe(convID int64, ch chan pkg.MsgResponse) {
+func (b *Broker) Unsubscribe(convID int64, ch <-chan pkg.MsgResponse) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	subs, ok := b.subscribers[convID]

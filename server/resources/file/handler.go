@@ -127,6 +127,7 @@ func (h *Handler) assembleFile(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) downloadFile(w http.ResponseWriter, r *http.Request) {
+	userID := r.Context().Value(utils.CtxKeyUserID)
 	fileIDStr := chi.URLParam(r, "file_id")
 	log.Printf("Handler.downloadFile: Download requested for file ID %s", fileIDStr)
 
@@ -136,7 +137,7 @@ func (h *Handler) downloadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	file, err := h.service.GetFile(r.Context(), int64(fileID))
+	file, err := h.service.GetFile(r.Context(), int64(fileID), userID.(int64))
 	if err != nil {
 		utils.WriteJSONError(w, http.StatusInternalServerError, err)
 		return
