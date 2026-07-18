@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"log"
+	"time"
 
 	"github.com/Mattcazz/Chat-TUI/pkg"
 	"github.com/Mattcazz/Chat-TUI/server/db"
@@ -131,6 +132,20 @@ func (s *UserStore) GetUserConversations(ctx context.Context, userID int64) ([]p
 	return conversations, nil
 }
 
+func (s *UserStore) UpdateUserLastSeen(ctx context.Context, userID int64, lastSeen time.Time) error {
+	log.Printf("UserStore.UpdateUserLastSeen: Updating last seen for user ID %d", userID)
+	query := `UPDATE users SET last_seen = $1 WHERE id = $2`
+
+	_, err := s.db.ExecContext(ctx, query, lastSeen, userID)
+	if err != nil {
+		log.Printf("UserStore.UpdateUserLastSeen: Failed to update last seen for user ID %d: %v", userID, err)
+		return err
+	}
+
+	log.Printf("UserStore.UpdateUserLastSeen: Successfully updated last seen for user ID %d", userID)
+	return nil
+}
+
 func scanUser(row *sql.Row) (*User, error) {
 	user := new(User)
 
@@ -219,7 +234,7 @@ func (s *ContactStore) DeleteContact(ctx context.Context, id int64) error {
 func (s *ContactStore) GetContactsByUserID(ctx context.Context, userID int64) ([]*pkg.ContactDetails, error) {
 	log.Printf("ContactStore.GetContactsByUserID: Fetching accepted contacts for user ID %d", userID)
 	query := `
-		SELECT c.id, c.nickname, u.public_key, c.created_at
+		SELECT c.id, u.id, u.username, c.nickname, u.public_key, c.created_at
 		FROM contacts c
 		JOIN users u ON c.to_user_id = u.id
 		WHERE c.from_user_id = $1 AND c.status = 'accepted'
@@ -236,7 +251,7 @@ func (s *ContactStore) GetContactsByUserID(ctx context.Context, userID int64) ([
 
 	for rows.Next() {
 		contact := new(pkg.ContactDetails)
-		if err := rows.Scan(&contact.ID, &contact.Username, &contact.PublicKey, &contact.CreatedAt); err != nil {
+		if err := rows.Scan(&contact.ID, &contact.UserID, &contact.Username, &contact.Nickname, &contact.PublicKey, &contact.CreatedAt); err != nil {
 			log.Printf("ContactStore.GetContactsByUserID: Failed to scan contact row for user ID %d: %v", userID, err)
 			return nil, err
 		}
@@ -255,7 +270,7 @@ func (s *ContactStore) GetContactsByUserID(ctx context.Context, userID int64) ([
 func (s *ContactStore) GetContactRequestsByUserID(ctx context.Context, userID int64) ([]*pkg.ContactDetails, error) {
 	log.Printf("ContactStore.GetContactRequestsByUserID: Fetching pending contact requests for user ID %d", userID)
 	query := `
-		SELECT c.id, u.username, u.public_key, c.created_at
+		SELECT c.id, u.id, u.username, c.nickname, u.public_key, c.created_at
 		FROM contacts c
 		JOIN users u ON c.from_user_id = u.id
 		WHERE c.to_user_id = $1 AND c.status = 'pending'
@@ -272,7 +287,7 @@ func (s *ContactStore) GetContactRequestsByUserID(ctx context.Context, userID in
 
 	for rows.Next() {
 		contact := new(pkg.ContactDetails)
-		if err := rows.Scan(&contact.ID, &contact.Username, &contact.PublicKey, &contact.CreatedAt); err != nil {
+		if err := rows.Scan(&contact.ID, &contact.UserID, &contact.Username, &contact.Nickname, &contact.PublicKey, &contact.CreatedAt); err != nil {
 			log.Printf("ContactStore.GetContactRequestsByUserID: Failed to scan contact request row for user ID %d: %v", userID, err)
 			return nil, err
 		}
@@ -319,7 +334,12 @@ func (s *ChallengeStore) WithTx(db *sql.Tx) *ChallengeStore {
 
 func (s *ChallengeStore) CreateChallenge(ctx context.Context, challenge *Challenge) error {
 	log.Printf("ChallengeStore.CreateChallenge: Creating challenge for user ID %d with nonce expiring at %v", challenge.UserID, challenge.ExpiresAt)
-	query := `INSERT INTO auth_challenges (user_id, nonce, expires_at) VALUES ($1, $2, $3)`
+	// Here we use an ON CONFLICT clause to handle the case where a challenge already exists for the user.
+	// If a challenge already exists, we update it with the new nonce and expiration time.
+	query := `INSERT INTO auth_challenges (user_id, nonce, expires_at)
+			VALUES ($1, $2, $3)
+			ON CONFLICT (user_id) DO UPDATE
+			SET nonce = EXCLUDED.nonce, expires_at = EXCLUDED.expires_at`
 
 	_, err := s.db.ExecContext(ctx, query, challenge.UserID, challenge.Nonce, challenge.ExpiresAt)
 	if err != nil {

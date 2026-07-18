@@ -28,7 +28,7 @@ func TestService_GetFile_OK(t *testing.T) {
 	}
 	svc := newTestService(repo, &mockMessagePublisher{})
 
-	file, err := svc.GetFile(context.Background(), 1)
+	file, err := svc.GetFile(context.Background(), 1, 1)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestService_GetFile_Error(t *testing.T) {
 	}
 	svc := newTestService(repo, &mockMessagePublisher{})
 
-	_, err := svc.GetFile(context.Background(), 1)
+	_, err := svc.GetFile(context.Background(), 1, 1)
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}

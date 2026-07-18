@@ -16,6 +16,7 @@ type UserRepository interface {
 	UpdateUser(ctx context.Context, u *User) error
 	DeleteUser(ctx context.Context, id int64) error
 	GetUserConversations(ctx context.Context, userID int64) ([]pkg.InboxConversationResponse, error)
+	UpdateUserLastSeen(ctx context.Context, userID int64, lastSeen time.Time) error
 }
 
 type User struct {

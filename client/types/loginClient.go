@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"net/http"
 
 	"github.com/Mattcazz/Chat-TUI/client/internal/logger"
@@ -48,7 +47,7 @@ func (c *LoginClient) Login(pk []byte, signature []byte) (pkg.LoginResponse, err
 
 		return loginResponse, nil
 	default:
-		return pkg.LoginResponse{}, errors.New("Received an unsupported response status: " + resp.Status);
+		return pkg.LoginResponse{}, errors.New("Received an unsupported response status: " + resp.Status)
 	}
 }
 
@@ -57,8 +56,7 @@ func (c *LoginClient) RequestChallenge(pk []byte) ([]byte, error) {
 		PublicKey: string(pk),
 	}
 
-	logger.Log.Printf("Attempting to request a challenge with:")
-	logger.Log.Printf("\tPublic Key: %s", loginRequest.PublicKey)
+	logger.Log.Printf("Attempting to request a challenge with PK: %s", loginRequest.PublicKey)
 
 	var challengeResponse pkg.ChallengeResponse
 	resp, err := c.Client.doRequest("POST", "login", loginRequest, &challengeResponse)
@@ -67,7 +65,7 @@ func (c *LoginClient) RequestChallenge(pk []byte) ([]byte, error) {
 	}
 
 	switch resp.StatusCode {
-	case http.StatusAccepted:
+	case http.StatusOK:
 		// Nonce coming
 		logger.Log.Printf("Challenge nonce received: %s", challengeResponse.Nonce)
 
@@ -78,15 +76,14 @@ func (c *LoginClient) RequestChallenge(pk []byte) ([]byte, error) {
 		logger.Log.Printf("Got %s error from server", resp.Status)
 		return nil, errors.ErrUnsupported
 	default:
-		return nil, errors.New("Received an unsupported response status: " + resp.Status);
+		return nil, errors.New("Received an unsupported response status: " + resp.Status)
 	}
-
 }
 
 func (c *LoginClient) Register(pk []byte, username string) {
 	registerRequest := pkg.RegisterRequest{
 		PublicKey: string(pk),
-		Username: username,
+		Username:  username,
 	}
 
 	logger.Log.Printf("Attempting to register with:")

@@ -144,6 +144,7 @@ func TestHandler_DownloadFile_ServiceError(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/files/download/1", nil)
 	req = injectChiParam(req, "file_id", "1")
+	req = withUserID(req, 1)
 	w := httptest.NewRecorder()
 
 	h.downloadFile(w, req)
@@ -176,6 +177,7 @@ func TestHandler_DownloadFile_OK(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/files/download/1", nil)
 	req = injectChiParam(req, "file_id", "1")
+	req = withUserID(req, 1)
 	w := httptest.NewRecorder()
 
 	h.downloadFile(w, req)

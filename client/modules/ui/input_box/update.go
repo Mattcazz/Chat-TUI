@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/Mattcazz/Chat-TUI/client/internal/commands"
-	"github.com/Mattcazz/Chat-TUI/client/internal/logger"
 	"github.com/Mattcazz/Chat-TUI/client/internal/user"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -25,10 +24,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		switch msg.Type {
 		case tea.KeyEnter:
-			cmd = commands.NewNewMessageCmd(user.UserData.UserName, m.chatInput.Value(), time.Now())
+			value := m.chatInput.Value()
+			if value == "" {
+				return m, nil
+			}
+			cmd = commands.NewNewMessageCmd(user.UserData.UserName, value, time.Now())
 			m.chatInput.Reset()
 			return m, cmd
-		case tea.KeyCtrlC, tea.KeyEsc:
+		case tea.KeyCtrlC:
 			return m, tea.Quit
 		}
 	}

@@ -37,7 +37,6 @@ func (m *Model) updateConversationList() tea.Cmd {
 	conversationItemList := getConversationItemList(inboxResponse.Conversations)
 	cmd := m.conversationList.SetItems(conversationItemList)
 
-	// Now we update "global" vars
 	user.UserData.UserID = inboxResponse.User.ID
 	user.UserData.UserName = inboxResponse.User.Username
 	logger.Log.Printf("Setting global username to '%s'", inboxResponse.User.Username)
@@ -57,24 +56,28 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		conversationListWidth := m.width - styles.Default.Border.GetHorizontalFrameSize()
-		conversationListHeight := m.height - styles.Default.Border.GetVerticalFrameSize() - 1 // TODO -1 is for "Inbox" title, replace with its own model
+		conversationListHeight := m.height - styles.Default.Border.GetVerticalFrameSize() - 1
 		m.conversationList.SetSize(conversationListWidth, conversationListHeight)
 
 		return m, nil
 	case tea.KeyMsg:
 		switch msg.Type {
-		case tea.KeyCtrlC, tea.KeyEsc:
+		case tea.KeyCtrlC:
 			return m, tea.Quit
 		case tea.KeyEnter:
 			selectedItem := m.conversationList.SelectedItem()
 			inboxConversation, ok := selectedItem.(*types.InboxConversation)
 			if !ok {
-				// Invalid item?
 				logger.Log.Panicf("Unable to cast item '%s' back to InboxConversation", selectedItem.FilterValue())
 			}
-			
+
 			openChatCmd := commands.NewOpenChatCmd(inboxConversation.UserName, inboxConversation.ID)
 			return m, openChatCmd
+		case tea.KeyRunes:
+			switch msg.String() {
+			case "c":
+				return m, commands.NewChangeStateCmd(types.ContactsView)
+			}
 		}
 	case commands.UpdateInboxMsg:
 		return m, m.updateConversationList()

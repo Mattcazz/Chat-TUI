@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/Mattcazz/Chat-TUI/pkg"
 )
@@ -16,6 +17,7 @@ type mockUserRepo struct {
 	getUserConversationsFn func(ctx context.Context, userID int64) ([]pkg.InboxConversationResponse, error)
 	updateUserFn           func(ctx context.Context, u *User) error
 	deleteUserFn           func(ctx context.Context, id int64) error
+	updateLastSeenFn       func(ctx context.Context, userID int64, lastSeen time.Time) error
 }
 
 func (m *mockUserRepo) WithTx(_ *sql.Tx) *UserStore { return nil }
@@ -62,6 +64,13 @@ func (m *mockUserRepo) GetUserConversations(ctx context.Context, userID int64) (
 	}
 	response := []pkg.InboxConversationResponse{{ /* Fill Mock Data as required */ }}
 	return response, sql.ErrNoRows
+}
+
+func (m *mockUserRepo) UpdateUserLastSeen(ctx context.Context, userID int64, lastSeen time.Time) error {
+	if m.updateLastSeenFn != nil {
+		return m.updateLastSeenFn(ctx, userID, lastSeen)
+	}
+	return nil
 }
 
 // ---- Mock ContactRepository ----

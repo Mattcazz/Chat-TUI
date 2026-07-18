@@ -11,7 +11,7 @@ import (
 
 // newTestService builds a Service with no TxManager.
 // Tests that go through s.tx (ContactRequest happy path) need a real DB
-// and belong in integration tests.
+// and belong in system tests.
 func newTestService(userRepo UserRepository, contactRepo ContactRepository, challengeRepo ChallengeRepository) *Service {
 	return &Service{
 		userRepo:      userRepo,

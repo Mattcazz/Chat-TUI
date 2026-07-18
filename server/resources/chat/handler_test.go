@@ -32,7 +32,7 @@ func withUserID(r *http.Request, id int64) *http.Request {
 func newTestHandler(repo ConversationRepository) *Handler {
 	broker := NewBroker()
 	svc := &Service{conversationRepo: repo, broker: broker}
-	return NewHandler(svc, broker)
+	return NewHandler(svc)
 }
 
 // ---- getConversation ----
@@ -47,6 +47,7 @@ func TestHandler_GetConversation_OK(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/conversation/7", nil)
 	req = injectChiParam(req, "conversation_id", "7")
+	req = withUserID(req, 1)
 	w := httptest.NewRecorder()
 
 	h.getConversation(w, req)
@@ -69,6 +70,7 @@ func TestHandler_GetConversation_InvalidID(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/conversation/abc", nil)
 	req = injectChiParam(req, "conversation_id", "abc")
+	req = withUserID(req, 1)
 	w := httptest.NewRecorder()
 
 	h.getConversation(w, req)
@@ -88,6 +90,7 @@ func TestHandler_GetConversation_ServiceError(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/conversation/1", nil)
 	req = injectChiParam(req, "conversation_id", "1")
+	req = withUserID(req, 1)
 	w := httptest.NewRecorder()
 
 	h.getConversation(w, req)

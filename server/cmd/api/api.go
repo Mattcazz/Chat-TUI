@@ -53,7 +53,7 @@ func (a *APIServer) Run() error {
 	broker := chat.NewBroker() // for SSE implementation
 	conversationStore := chat.NewConversationStore(a.db)
 	conversationService := chat.NewService(conversationStore, txManager, broker)
-	conversationHandler := chat.NewHandler(conversationService, broker)
+	conversationHandler := chat.NewHandler(conversationService)
 	conversationHandler.RegisterRoutes(r)
 
 	fileStore := file.NewFileStore(a.db)
