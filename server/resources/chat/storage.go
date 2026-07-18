@@ -232,3 +232,36 @@ func (s *ConversationStore) GetConversationDM(ctx context.Context, firstID, seco
 	log.Printf("ConversationStore.GetConversationDM: Successfully retrieved %d messages for DM conversation between user ID %d and user ID %d", len(conversation.Messages), firstID, secondID)
 	return conversation, nil
 }
+
+func (s *ConversationStore) SetUnreadCountToZero(ctx context.Context, conversationID, userID int64) error {
+	log.Printf("ConversationStore.SetUnreadCountToZero: Setting unread count to zero for conversation ID %d and user ID %d", conversationID, userID)
+	query := `UPDATE conversation_participants SET unread_count = 0 WHERE conversation_id = $1 AND user_id = $2`
+
+	_, err := s.db.ExecContext(ctx, query, conversationID, userID)
+	if err != nil {
+		log.Printf("ConversationStore.SetUnreadCountToZero: Failed to set unread count to zero for conversation ID %d and user ID %d: %v", conversationID, userID, err)
+		return err
+	}
+
+	log.Printf("ConversationStore.SetUnreadCountToZero: Successfully set unread count to zero for conversation ID %d and user ID %d", conversationID, userID)
+	return nil
+}
+
+func (s *ConversationStore) IsUserInConversation(ctx context.Context, conversationID, userID int64) error {
+	log.Printf("ConversationStore.IsUserInConversation: Checking if user ID %d is in conversation ID %d", userID, conversationID)
+	query := `SELECT EXISTS(SELECT 1 FROM conversation_participants WHERE conversation_id = $1 AND user_id = $2)`
+
+	var exists bool
+	err := s.db.QueryRowContext(ctx, query, conversationID, userID).Scan(&exists)
+	if err != nil {
+		log.Printf("ConversationStore.IsUserInConversation: Failed to check if user ID %d is in conversation ID %d: %v", userID, conversationID, err)
+		return err
+	}
+
+	if !exists {
+		return fmt.Errorf("user %d is not a participant in conversation %d", userID, conversationID)
+	}
+
+	log.Printf("ConversationStore.IsUserInConversation: User ID %d is in conversation ID %d", userID, conversationID)
+	return nil
+}

@@ -28,6 +28,12 @@ func NewService(conversationRepo ConversationRepository, tx *db.TxManager, broke
 // TODO: can we use DRY and merge this and PostConversationMsg
 func (s *Service) CreateAndPublishMessageTx(ctx context.Context, tx *sql.Tx, senderID, convID int64, content string, msgType pkg.MsgType) error {
 	log.Printf("Service.PostConversationMsg: Posting message to conversation ID %d from user ID %d", convID, senderID)
+
+	if err := s.conversationRepo.IsUserInConversation(ctx, convID, senderID); err != nil {
+		log.Printf("Service.CreateAndPublishMessageTx: User ID %d is not a participant in conversation ID %d: %v", senderID, convID, err)
+		return err
+	}
+
 	msg := &Message{
 		SenderID:       senderID,
 		ConversationID: convID,
@@ -48,14 +54,20 @@ func (s *Service) CreateAndPublishMessageTx(ctx context.Context, tx *sql.Tx, sen
 	return nil
 }
 
-func (s *Service) CheckConversation(ctx context.Context, convID int64) error {
-	_, err := s.GetConversation(ctx, convID)
+func (s *Service) CheckConversation(ctx context.Context, convID int64, userID int64) error {
+	err := s.conversationRepo.IsUserInConversation(ctx, convID, userID)
 
 	return err
 }
 
 func (s *Service) PostConversationMsg(ctx context.Context, senderID, convID int64, content string, msgType pkg.MsgType) error {
 	log.Printf("Service.PostConversationMsg: Posting message to conversation ID %d from user ID %d", convID, senderID)
+
+	if err := s.conversationRepo.IsUserInConversation(ctx, convID, senderID); err != nil {
+		log.Printf("Service.CreateAndPublishMessageTx: User ID %d is not a participant in conversation ID %d: %v", senderID, convID, err)
+		return err
+	}
+
 	msg := &Message{
 		SenderID:       senderID,
 		ConversationID: convID,
@@ -96,13 +108,25 @@ func (s *Service) GetOrCreateDM(ctx context.Context, creatorID, participantID in
 	return conversation, nil
 }
 
-func (s *Service) GetConversation(ctx context.Context, conversationID int64) (*pkg.ConversationResponse, error) {
+func (s *Service) GetConversation(ctx context.Context, conversationID int64, userID int64) (*pkg.ConversationResponse, error) {
 	log.Printf("Service.GetConversation: Retrieving conversation ID %d", conversationID)
+
+	if err := s.conversationRepo.IsUserInConversation(ctx, conversationID, userID); err != nil {
+		log.Printf("Service.GetConversation: User ID %d is not a participant in conversation ID %d: %v", userID, conversationID, err)
+		return nil, err
+	}
+
 	conversation, err := s.conversationRepo.GetConversation(ctx, conversationID, 20) // TODO: How many messages?
 	if err != nil {
 		log.Printf("Service.GetConversation: Failed to retrieve conversation ID %d: %v", conversationID, err)
 		return nil, err
 	}
+
+	if err := s.conversationRepo.SetUnreadCountToZero(ctx, conversationID, userID); err != nil {
+		log.Printf("Service.GetConversation: Failed to set unread count to zero for conversation ID %d and user ID %d", conversationID, userID)
+		return nil, err
+	}
+
 	log.Printf("Service.GetConversation: Successfully retrieved conversation ID %d with %d messages", conversationID, len(conversation.Messages))
 	return conversation, nil
 }
@@ -148,4 +172,23 @@ func (s *Service) createChat(ctx context.Context, creatorID int64, otherParticip
 
 	log.Printf("Service.createChat: Successfully created conversation ID %d with all participants", conversation.ID)
 	return s.conversationRepo.GetConversation(ctx, conversation.ID, 20) // TODO: decide how many messages
+}
+
+func (s *Service) SubscribeToConversation(ctx context.Context, conversationID int64, userID int64) (<-chan pkg.MsgResponse, error) {
+	log.Printf("Service.SubscribeToConversation: Subscribing user ID %d to conversation ID %d", userID, conversationID)
+
+	if err := s.conversationRepo.IsUserInConversation(ctx, conversationID, userID); err != nil {
+		log.Printf("Service.SubscribeToConversation: User ID %d is not a participant in conversation ID %d: %v", userID, conversationID, err)
+		return nil, err
+	}
+
+	ch := s.broker.Subscribe(conversationID)
+	log.Printf("Service.SubscribeToConversation: Successfully subscribed user ID %d to conversation ID %d", userID, conversationID)
+	return ch, nil
+}
+
+func (s *Service) UnsubscribeFromConversation(conversationID int64, userID int64, ch <-chan pkg.MsgResponse) {
+	log.Printf("Service.UnsubscribeFromConversation: Unsubscribing user ID %d from conversation ID %d", userID, conversationID)
+	s.broker.Unsubscribe(conversationID, ch)
+	log.Printf("Service.UnsubscribeFromConversation: Successfully unsubscribed user ID %d from conversation ID %d", userID, conversationID)
 }

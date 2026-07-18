@@ -14,11 +14,13 @@ import (
 
 type mockConversationRepo struct {
 	// Control return values per method
-	getConversationFn    func(ctx context.Context, id, limit int64) (*pkg.ConversationResponse, error)
-	getConversationDMFn  func(ctx context.Context, firstID, secondID, limit int64) (*pkg.ConversationResponse, error)
-	createConversationFn func(ctx context.Context, c *Conversation) error
-	addParticipantFn     func(ctx context.Context, convID, participantID int64, role ParticipantRole) error
-	createMessageFn      func(ctx context.Context, msg *Message) (*pkg.MsgResponse, error)
+	getConversationFn      func(ctx context.Context, id, limit int64) (*pkg.ConversationResponse, error)
+	getConversationDMFn    func(ctx context.Context, firstID, secondID, limit int64) (*pkg.ConversationResponse, error)
+	createConversationFn   func(ctx context.Context, c *Conversation) error
+	addParticipantFn       func(ctx context.Context, convID, participantID int64, role ParticipantRole) error
+	createMessageFn        func(ctx context.Context, msg *Message) (*pkg.MsgResponse, error)
+	isUserInConversationFn func(ctx context.Context, conversationID, userID int64) error
+	setUnreadCountToZeroFn func(ctx context.Context, conversationID, userID int64) error
 }
 
 func (m *mockConversationRepo) WithTx(_ *sql.Tx) *ConversationStore { return nil }
@@ -68,6 +70,20 @@ func (m *mockConversationRepo) GetMessage(ctx context.Context, id int64) (*Messa
 	return nil, nil
 }
 
+func (m *mockConversationRepo) SetUnreadCountToZero(ctx context.Context, conversationID, userID int64) error {
+	if m.setUnreadCountToZeroFn != nil {
+		return m.setUnreadCountToZeroFn(ctx, conversationID, userID)
+	}
+	return nil
+}
+
+func (m *mockConversationRepo) IsUserInConversation(ctx context.Context, conversationID, userID int64) error {
+	if m.isUserInConversationFn != nil {
+		return m.isUserInConversationFn(ctx, conversationID, userID)
+	}
+	return nil
+}
+
 // ---- Helpers ----
 
 func newTestService(repo ConversationRepository) *Service {
@@ -89,7 +105,7 @@ func TestService_GetConversation(t *testing.T) {
 	}
 	svc := newTestService(repo)
 
-	conv, err := svc.GetConversation(context.Background(), 42)
+	conv, err := svc.GetConversation(context.Background(), 42, 1)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -106,7 +122,7 @@ func TestService_GetConversation_Error(t *testing.T) {
 	}
 	svc := newTestService(repo)
 
-	_, err := svc.GetConversation(context.Background(), 1)
+	_, err := svc.GetConversation(context.Background(), 1, 1)
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}

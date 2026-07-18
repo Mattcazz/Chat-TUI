@@ -19,6 +19,8 @@ type ConversationRepository interface {
 	GetMessage(context.Context, int64) (*Message, error)
 	CreateMessage(context.Context, *Message) (*pkg.MsgResponse, error)
 	GetConversationDM(ctx context.Context, firstID, secondID, limit int64) (*pkg.ConversationResponse, error)
+	SetUnreadCountToZero(ctx context.Context, conversationID, userID int64) error
+	IsUserInConversation(ctx context.Context, conversationID, userID int64) error
 }
 
 // MessagePublisher is a small interface that will expose a creation of message to later publish it in the SSE stream.
@@ -28,7 +30,7 @@ type ConversationRepository interface {
 // TODO: is it better here or in the file folder????
 type MessagePublisher interface {
 	CreateAndPublishMessageTx(ctx context.Context, tx *sql.Tx, senderID, convID int64, content string, msgType pkg.MsgType) error
-	CheckConversation(ctx context.Context, convID int64) error
+	CheckConversation(ctx context.Context, convID int64, userID int64) error
 }
 
 type Message struct {

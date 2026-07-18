@@ -46,7 +46,7 @@ func TestBroker_MultipleSubscribers(t *testing.T) {
 	msg := pkg.MsgResponse{Content: "broadcast"}
 	broker.Publish(1, msg)
 
-	for i, ch := range []chan pkg.MsgResponse{ch1, ch2} {
+	for i, ch := range []<-chan pkg.MsgResponse{ch1, ch2} {
 		select {
 		case received := <-ch:
 			if received.Content != msg.Content {

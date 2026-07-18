@@ -14,13 +14,11 @@ import (
 
 type Handler struct {
 	convService *Service
-	broker      *Broker
 }
 
-func NewHandler(s *Service, broker *Broker) *Handler {
+func NewHandler(s *Service) *Handler {
 	return &Handler{
 		convService: s,
-		broker:      broker,
 	}
 }
 
@@ -38,6 +36,7 @@ func (h *Handler) getConversation(w http.ResponseWriter, r *http.Request) {
 	conversationIDStr := chi.URLParam(r, "conversation_id")
 	log.Printf("Handler.getConversation: Retrieving conversation with ID %s", conversationIDStr)
 
+	userID := r.Context().Value(utils.CtxKeyUserID)
 	conversationID, err := strconv.Atoi(conversationIDStr)
 	if err != nil {
 		log.Printf("Handler.getConversation: Invalid conversation ID format: %v", err)
@@ -45,7 +44,7 @@ func (h *Handler) getConversation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	conversation, err := h.convService.GetConversation(r.Context(), int64(conversationID))
+	conversation, err := h.convService.GetConversation(r.Context(), int64(conversationID), userID.(int64))
 	if err != nil {
 		log.Printf("Handler.getConversation: Failed to get conversation ID %d: %v", conversationID, err)
 		utils.WriteJSONError(w, http.StatusBadRequest, err)
@@ -121,6 +120,8 @@ func (h *Handler) streamConversationMessages(w http.ResponseWriter, r *http.Requ
 	conversationIDStr := chi.URLParam(r, "conversation_id")
 	log.Printf("Handler.streamConversationMessages: Starting message stream for conversation ID %s", conversationIDStr)
 
+	senderID := r.Context().Value(utils.CtxKeyUserID)
+
 	conversationID, err := strconv.Atoi(conversationIDStr)
 	if err != nil {
 		log.Printf("Handler.streamConversationMessages: Invalid conversation ID format: %v", err)
@@ -139,9 +140,14 @@ func (h *Handler) streamConversationMessages(w http.ResponseWriter, r *http.Requ
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
-	ch := h.broker.Subscribe(int64(conversationID))
+	ch, err := h.convService.SubscribeToConversation(r.Context(), int64(conversationID), senderID.(int64))
+	if err != nil {
+		log.Printf("Handler.streamConversationMessages: Failed to subscribe to conversation ID %d: %v", conversationID, err)
+		utils.WriteJSONError(w, http.StatusInternalServerError, err)
+		return
+	}
 	log.Printf("Handler.streamConversationMessages: Client subscribed to conversation ID %d", conversationID)
-	defer h.broker.Unsubscribe(int64(conversationID), ch)
+	defer h.convService.UnsubscribeFromConversation(int64(conversationID), senderID.(int64), ch)
 
 	for {
 		select {

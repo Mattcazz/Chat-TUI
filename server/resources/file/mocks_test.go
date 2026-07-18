@@ -108,13 +108,13 @@ func (m *mockFileRepo) UpdateUploadSessionStatus(ctx context.Context, sessionID 
 // ---- Mock Message Publisher ----
 
 type mockMessagePublisher struct {
-	checkConversationFn         func(ctx context.Context, convID int64) error
+	checkConversationFn         func(ctx context.Context, convID int64, userID int64) error
 	createAndPublishMessageTxFn func(ctx context.Context, tx *sql.Tx, senderID, convID int64, content string, msgType pkg.MsgType) error
 }
 
-func (m *mockMessagePublisher) CheckConversation(ctx context.Context, convID int64) error {
+func (m *mockMessagePublisher) CheckConversation(ctx context.Context, convID int64, userID int64) error {
 	if m.checkConversationFn != nil {
-		return m.checkConversationFn(ctx, convID)
+		return m.checkConversationFn(ctx, convID, userID)
 	}
 	return nil
 }
